@@ -35,8 +35,8 @@ export const OVERLAYS = {
   barrier: [
     // Blender 片段：blabel 的位置取自 barrier_anchors.json（每格螢幕座標）
     { kind: "card", text: "腎絲球濾過屏障（示意）", pos: [0.5, 0.1], size: 1.9, at: [0, 0.0], until: [1, 0.0] },
-    { kind: "blabel", anchor: "lumen", text: "微血管腔（血液）", at: [1, 0.0], dx: -9, dy: 1.5 },
-    { kind: "blabel", anchor: "bowman", text: "鮑氏囊腔", at: [1, 0.0], dx: 1.5, dy: 1.5 },
+    { kind: "blabel", anchor: "lumen", text: "微血管腔（血液）", at: [1, 0.0], until: [1, 0.85], dx: -9, dy: 1.5 },
+    { kind: "blabel", anchor: "bowman", text: "鮑氏囊腔", at: [1, 0.0], until: [2, 0.0], dx: 1.5, dy: 1.5 },
     { kind: "blabel", anchor: "fen", text: "有窗孔的內皮　窗孔 60–100 nm", at: [1, 0.1], dx: -13, dy: -5 },
     { kind: "blabel", anchor: "gbm", text: "基底膜（帶負電）", at: [1, 0.38], dx: 9, dy: -3.6 },
     { kind: "blabel", anchor: "slit", text: "足細胞裂孔隔膜　約 40 nm", at: [1, 0.66], dx: -6, dy: 6 },
