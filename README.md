@@ -2,7 +2,7 @@
 
 給住院醫師的腎臟生理教學動畫（正常生理）。同一套 3D 場景做出兩樣東西：
 
-- **互動網頁**：<https://hsinhsu64.github.io/nephron-urine-animation/>：8 個章節、可拖時間軸、自由旋轉，ADH／醛固酮滑桿即時改變集尿管回收與尿液滲透壓。
+- **互動網頁**：<https://hsinhsu64.github.io/nephron-urine-animation/>：8 個章節、可拖時間軸、自由旋轉；右側「臨床生理與情境模擬」（正常生理、Loop 利尿劑、ACEI/ARB、SGLT2 抑制劑、腎病蛋白尿），控制桿（入球／出球小動脈、ADH、醛固酮）即時改變 GFR、NFP、尿量、尿液 Osm 與 3D 粒子（教學示意模型，見 DESIGN.md §8）。
 - **影片**：[`nephron-urine.mp4`](nephron-urine.mp4)（1920×1080，1 分 59.7 秒，繁中旁白＋字幕，響度 −14 LUFS）。
 
 示意圖，未依比例；1 顆粒子 ≠ 1 分子，只表示比例。數字是教科書常用值，查核表與來源見 [DESIGN.md](DESIGN.md)。
@@ -26,6 +26,7 @@
 |---|---|
 | `index.html` | 互動網頁（GitHub Pages 入口） |
 | `scene/nephron-scene.js` | 3D 場景核心：`renderAt(t, params)` 是純函式，網頁與影片共用 |
+| `scene/physiology.js` | 互動網頁的生理模型與情境設定 |
 | `scene/overlays.js` | 標籤、數字卡、回收帳本、字幕（同樣只依時間決定畫面） |
 | `timeline.json` | 每段起訖與每句旁白時間（由配音長度產生） |
 | `video/` | HyperFrames 影片專案（旁白、Blender 片段、組好的 `index.html`） |

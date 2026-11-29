@@ -15,7 +15,7 @@
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
     font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif; }
-  #app { position:fixed; inset:0; display:grid; grid-template-columns:1fr 330px; grid-template-rows:1fr auto; }
+  #app { position:fixed; inset:0; display:grid; grid-template-columns:1fr 372px; grid-template-rows:1fr auto; }
   #stage { position:relative; overflow:hidden; grid-row:1; grid-column:1; }
   #stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   #bvid { position:absolute; background:#0b0707; display:none; }
@@ -44,6 +44,20 @@
   .manual { font-size:11px; color:var(--accent); margin-left:4px; visibility:hidden; }
   .manual.show { visibility:visible; }
   .src { font-size:11px; opacity:.6; line-height:1.5; margin-top:14px; }
+  .scen { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .scen .btn { font-size:13px; padding:6px 6px; }
+  .scen .btn.warn.on { background:#e2465a; border-color:#e2465a; color:#fff; }
+  #scen-note { font-size:12.5px; line-height:1.6; margin-top:8px; padding:8px 10px; border-radius:6px; background:rgba(0,0,0,.25); border-left:3px solid var(--accent); }
+  #scen-status { font-size:12px; float:right; font-weight:400; color:#7fd18a; letter-spacing:0; }
+  .metrics { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .metric { background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:7px; padding:6px 8px; }
+  .metric .k { font-size:11.5px; opacity:.7; }
+  .metric .v { font-size:20px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums; line-height:1.25; }
+  .metric .v.q { font-size:16px; }
+  .metric .u { font-size:11px; opacity:.65; }
+  .metric.chg .v { color:#ff7b7b; }
+  .model-note { font-size:11px; opacity:.6; margin-top:6px; }
+  .slabel { flex:0 0 96px; font-size:13px; }
   .src a { color:inherit; }
   @media (max-width: 860px) {
     #app { grid-template-columns:1fr; grid-template-rows:56vh auto auto; }
@@ -68,16 +82,36 @@
   </div>
   <aside id="side">
     <h1>腎元：從血液到尿液</h1>
-    <div class="sub">住院醫師教學｜正常生理｜示意圖，未依比例</div>
-    <div id="info"></div>
-    <div id="facts"></div>
+    <div class="sub">住院醫師教學｜示意圖，未依比例</div>
+
+    <h2>臨床生理與情境模擬<span id="scen-status">● 跟隨解說</span></h2>
+    <div class="scen" id="scen"></div>
+    <div id="scen-note"></div>
+
+    <h2>即時指標</h2>
+    <div class="metrics">
+      <div class="metric" id="mt-gfr"><div class="k">腎絲球過濾率 GFR</div><div class="v"></div><div class="u">mL/min</div></div>
+      <div class="metric" id="mt-nfp"><div class="k">淨過濾壓 NFP</div><div class="v"></div><div class="u"></div></div>
+      <div class="metric" id="mt-ff"><div class="k">濾過分率 FF</div><div class="v"></div><div class="u">GFR ÷ RPF</div></div>
+      <div class="metric" id="mt-uv"><div class="k">尿量</div><div class="v"></div><div class="u"></div></div>
+      <div class="metric" id="mt-uosm"><div class="k">尿液滲透壓</div><div class="v"></div><div class="u">mOsm/kg</div></div>
+      <div class="metric" id="mt-fena"><div class="k">鈉排泄分率 FENa</div><div class="v"></div><div class="u">%</div></div>
+      <div class="metric" id="mt-uge"><div class="k">尿糖</div><div class="v"></div><div class="u">g/天</div></div>
+      <div class="metric" id="mt-prot"><div class="k">尿蛋白</div><div class="v"></div><div class="u"></div></div>
+    </div>
+    <div class="model-note">教學示意模型（Guyton 基準），非實測值；設定與文獻見 DESIGN.md §8。</div>
 
     <h2>調控（拖曳後改為手動）</h2>
-    <div class="row">ADH<span class="manual" id="m-adh">手動</span><input type="range" id="adh" min="0" max="100" value="100"><span class="val" id="v-adh"></span></div>
-    <div class="row">醛固酮<span class="manual" id="m-aldo">手動</span><input type="range" id="aldo" min="0" max="100" value="100"><span class="val" id="v-aldo"></span></div>
-    <div class="row">顯示分泌<span class="manual" id="m-sec">手動</span><input type="range" id="sec" min="0" max="100" value="0"><span class="val" id="v-sec"></span></div>
-    <div class="row"><span>尿液滲透壓</span><span class="val" id="urine" style="flex:1;font-size:18px;color:var(--accent)"></span></div>
-    <div class="row"><button class="btn" id="reset">跟隨解說</button></div>
+    <div class="row"><span class="slabel">入球小動脈阻力</span><input type="range" id="ra" min="50" max="200" value="100"><span class="val" id="v-ra"></span></div>
+    <div class="row"><span class="slabel">出球小動脈阻力</span><input type="range" id="re" min="50" max="200" value="100"><span class="val" id="v-re"></span></div>
+    <div class="row"><span class="slabel">ADH</span><input type="range" id="adh" min="0" max="100" value="100"><span class="val" id="v-adh"></span></div>
+    <div class="row"><span class="slabel">醛固酮</span><input type="range" id="aldo" min="0" max="100" value="100"><span class="val" id="v-aldo"></span></div>
+    <div class="row"><span class="slabel">顯示分泌</span><input type="range" id="sec" min="0" max="100" value="0"><span class="val" id="v-sec"></span></div>
+    <div class="row"><button class="btn" id="reset">跟隨解說（重設）</button></div>
+
+    <h2>章節解說</h2>
+    <div id="info"></div>
+    <div id="facts"></div>
 
     <h2>粒子</h2>
     <div class="legend" id="legend"></div>
@@ -95,6 +129,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createNephronScene, PAL, DEFAULT_TIMELINE } from "./scene/nephron-scene.js";
 import { createOverlay, OVERLAY_CSS } from "./scene/overlays.js";
+import { compute, SCENARIOS } from "./scene/physiology.js";
 
 document.getElementById("overlay-css").textContent = OVERLAY_CSS;
 const tl = await fetch("./timeline.json").then((r) => (r.ok ? r.json() : DEFAULT_TIMELINE)).catch(() => DEFAULT_TIMELINE);
@@ -145,12 +180,49 @@ for (const [k, name, col] of LEG) {
   legEl.appendChild(l);
 }
 
-// 手動調控
+// 情境與手動調控：scenario = null 時跟隨解說（畫面與影片相同）；選了情境就用生理模型驅動粒子
 const manual = {};
-for (const [id, key] of [["adh", "adh"], ["aldo", "aldo"], ["sec", "secretion"]]) {
-  document.getElementById(id).oninput = (e) => { manual[key] = e.target.value / 100; document.getElementById("m-" + id).classList.add("show"); dirty = true; };
+let scenario = null, custom = false, hemo = { rA: 1, rE: 1 };
+const scenEl = document.getElementById("scen"), noteEl = document.getElementById("scen-note"), statusEl = document.getElementById("scen-status");
+const DEFAULT_NOTE = "目前跟隨解說（正常生理）。點選情境後，粒子回收、髓質梯度與右側指標會依模型改變。";
+function setScenario(key) {
+  scenario = key; custom = false;
+  for (const k in manual) delete manual[k];
+  if (key) {
+    const sc = SCENARIOS[key];
+    hemo = { rA: sc.rA, rE: sc.rE };
+    manual.adh = sc.adh; manual.aldo = sc.aldo;
+  } else hemo = { rA: 1, rE: 1 };
+  [...scenEl.children].forEach((b) => b.classList.toggle("on", b.dataset.k === key));
+  updateStatus();
 }
-document.getElementById("reset").onclick = () => { for (const k in manual) delete manual[k]; document.querySelectorAll(".manual").forEach((x) => x.classList.remove("show")); dirty = true; };
+function updateStatus() {
+  const name = scenario ? SCENARIOS[scenario].name : null;
+  statusEl.textContent = !scenario ? "● 跟隨解說" : `● ${name}${custom ? "（自訂）" : ""}`;
+  statusEl.style.color = !scenario || scenario === "normal" ? "#7fd18a" : scenario === "nephrotic" ? "#ff7b7b" : "#FF9F1C";
+  noteEl.textContent = scenario ? SCENARIOS[scenario].note : DEFAULT_NOTE;
+}
+for (const [k, sc] of Object.entries(SCENARIOS)) {
+  const b = document.createElement("button");
+  b.className = "btn" + (k === "nephrotic" ? " warn" : ""); b.dataset.k = k; b.textContent = sc.name;
+  b.onclick = () => setScenario(k);
+  scenEl.appendChild(b);
+}
+updateStatus();
+const touch = () => { if (!scenario) { scenario = "normal"; [...scenEl.children].forEach((b) => b.classList.toggle("on", b.dataset.k === "normal")); } custom = true; updateStatus(); };
+for (const [id, key] of [["adh", "adh"], ["aldo", "aldo"], ["sec", "secretion"]]) {
+  document.getElementById(id).oninput = (e) => { manual[key] = e.target.value / 100; if (key !== "secretion") touch(); dirty = true; };
+}
+document.getElementById("ra").oninput = (e) => { hemo.rA = e.target.value / 100; touch(); };
+document.getElementById("re").oninput = (e) => { hemo.rE = e.target.value / 100; touch(); };
+document.getElementById("reset").onclick = () => setScenario(null);
+const setMetric = (id, v, unit, changed) => {
+  const el = document.getElementById(id);
+  const vEl = el.querySelector(".v");
+  vEl.textContent = v; vEl.classList.toggle("q", typeof v === "string" && /[一-鿿]/.test(v));
+  if (unit != null) el.querySelector(".u").innerHTML = unit;
+  el.classList.toggle("chg", !!changed);
+};
 
 // 視角
 const controls = new OrbitControls(ns.camera, canvas);
@@ -206,8 +278,15 @@ function frame(now) {
   if (playing) { t += dt * speed; if (t >= tl.total) { t = tl.total - 0.01; playing = false; playBtn.textContent = "▶ 播放"; } }
   const cam = ns.cameraAt(t, tl);
   const p = { ...ns.paramsAt(t, tl), ...manual, show, cam, freeCamera: free, orbitTarget: controls.target };
+  const sc = scenario ? SCENARIOS[scenario] : {};
+  // 跟隨解說時指標以正常生理（ADH 50%）呈現，只有第 7 段照旁白的 ADH 變化
+  const adhM = scenario || cam.shot === "distal" ? p.adh ?? 1 : 0.5;
+  const phys = compute({ ...sc, rA: hemo.rA, rE: hemo.rE, adh: adhM, aldo: p.aldo ?? 1 });
+  if (scenario) p.phys = phys;
+  p.scen = !!scenario && (scenario !== "normal" || custom);
+  p.scenKey = scenario;
   if (free) controls.update();
-  const useClip = bvidOk && cam.shot === "barrier" && !free;
+  const useClip = bvidOk && cam.shot === "barrier" && !free && !phys.nephrotic; // Blender 片段只有正常屏障；蛋白尿改用 3D 示意（白蛋白漏出）
   p.showBarrier = cam.shot === "barrier";
   ns.renderAt(t, p);
   if (useClip) {
@@ -233,7 +312,17 @@ function frame(now) {
     if (!(key in manual)) document.getElementById(id).value = Math.round(v * 100);
     document.getElementById("v-" + id).textContent = Math.round(v * 100) + "%";
   }
-  document.getElementById("urine").textContent = Math.round(ns.osmAt("cd", 1, p.adh ?? 1) / 10) * 10 + " mOsm/kg";
+  document.getElementById("ra").value = Math.round(hemo.rA * 100); document.getElementById("v-ra").textContent = Math.round(hemo.rA * 100) + "%";
+  document.getElementById("re").value = Math.round(hemo.rE * 100); document.getElementById("v-re").textContent = Math.round(hemo.rE * 100) + "%";
+  // 指標（作者決定：Loop 利尿劑尿量只寫「增加」、腎病蛋白尿 GFR 只寫「不變或減少」）
+  setMetric("mt-gfr", phys.nephrotic ? "不變或減少" : Math.round(phys.gfr), phys.nephrotic ? "Kf ↓、血漿 π ↓ 互相抵銷" : "mL/min", phys.nephrotic || Math.abs(phys.gfr - 125) > 3);
+  setMetric("mt-nfp", phys.nfp.toFixed(1), `mmHg（P<sub>GC</sub> ${Math.round(phys.Pgc)}）`, Math.abs(phys.nfp - 10) > 0.4);
+  setMetric("mt-ff", Math.round(phys.ff * 100) + "%", null, Math.abs(phys.ff - 0.2) > 0.01);
+  setMetric("mt-uv", phys.loop ? "增加" : phys.Lday.toFixed(1), phys.loop ? "Na⁺ 大量排出帶走水分" : `L/天（${phys.V.toFixed(2)} mL/min）`, phys.loop || Math.abs(phys.Lday - 1.5) > 0.15);
+  setMetric("mt-uosm", Math.round(phys.uOsm / 10) * 10, null, Math.abs(phys.uOsm - 625) > 15);
+  setMetric("mt-fena", (phys.FENa * 100).toFixed(1), null, phys.FENa > 0.012);
+  setMetric("mt-uge", phys.sglt2 ? "約 " + Math.round(phys.UGE / 5) * 5 : "0", null, !!phys.sglt2);
+  setMetric("mt-prot", phys.nephrotic ? "> 3.5" : "< 0.15", "g/天", !!phys.nephrotic);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

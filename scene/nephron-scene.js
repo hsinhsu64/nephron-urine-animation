@@ -27,6 +27,19 @@ export const PAL = {
 // 每種濾液粒子的命運：在哪一段、被回收的比例（佔濾出量）。其餘進入尿液。
 export function fates(species, p) {
   const adh = p.adh ?? 1, aldo = p.aldo ?? 1;
+  const m = p.phys; // 互動網頁選了情境時：依 scene/physiology.js 的模型輸出
+  if (m) {
+    if (species === "water") {
+      const dtl = 0.15 * THREE.MathUtils.clamp((m.maxOsm - 300) / 900, 0.2, 1); // 髓質梯度瓦解時下行支少吸水
+      return [["pct", 0.65], ["dtl", dtl], ["cd", Math.max(0, 1 - 0.65 - dtl - m.waterUrine)]];
+    }
+    if (species === "na") {
+      const pct = 0.65 - 0.03 * m.sglt2, tal = 0.25 * (1 - 0.8 * m.loop), dct = 0.05;
+      return [["pct", pct], ["tal", tal], ["dct", dct], ["cd", Math.max(0, 1 - pct - tal - dct - m.FENa)]];
+    }
+    if (species === "glucose") return [["pct", 1 - 0.35 * m.sglt2]];
+    if (species === "albuminF") return [["pct", 0.5]]; // 近曲小管胞飲回收一部分，其餘成為尿蛋白
+  }
   if (species === "water") {
     const urine = 0.01 + 0.12 * (1 - adh); // ADH 高：約 1%；沒有 ADH：最多約 13%
     return [["pct", 0.65], ["dtl", 0.15], ["cd", 1 - 0.8 - urine]];
@@ -40,8 +53,8 @@ export function fates(species, p) {
 }
 
 // 管腔內濾液滲透壓（mOsm/kg）：依位置與 ADH
-export function interstitium(y) {
-  return 300 + 900 * THREE.MathUtils.clamp(-y / 5, 0, 1);
+export function interstitium(y, maxOsm = 1200) {
+  return 300 + (maxOsm - 300) * THREE.MathUtils.clamp(-y / 5, 0, 1);
 }
 
 // ───────────────────────── 小工具 ─────────────────────────
@@ -275,16 +288,18 @@ export function createNephronScene(canvas, { width = 1920, height = 1080, pixelR
   };
 
   // 濾液滲透壓（沿管腔）
-  const osmAt = (u, adh) => {
+  const osmAt = (u, adh, mx = 1200) => {
     const k = segOf(u), id = SEGMENTS[k].id, f = (u - bounds[k]) / (bounds[k + 1] - bounds[k]);
     const y = tube.at(u, _v).y;
+    const blocked = (1200 - mx) / 1000;                 // Loop 利尿劑：稀釋段失效
+    const talEnd = 100 + 200 * blocked, dctEnd = talEnd - 20 * (1 - blocked);
     if (id === "pct") return 300;
-    if (id === "dtl") return interstitium(y);
-    if (id === "tip") return 1200;
-    if (id === "atl") return interstitium(y) - 60 * f;
-    if (id === "tal") return THREE.MathUtils.lerp(interstitium(-2.6) - 60, 100, smooth(f));
-    if (id === "dct") return THREE.MathUtils.lerp(100, 80, f);
-    if (id === "cd") return (1 - adh) * THREE.MathUtils.lerp(80, 50, f) + adh * Math.max(80, interstitium(y));
+    if (id === "dtl") return interstitium(y, mx);
+    if (id === "tip") return mx;
+    if (id === "atl") return interstitium(y, mx) - 60 * f;
+    if (id === "tal") return THREE.MathUtils.lerp(interstitium(-2.6, mx) - 60, talEnd, smooth(f));
+    if (id === "dct") return THREE.MathUtils.lerp(talEnd, dctEnd, f);
+    if (id === "cd") return (1 - adh) * THREE.MathUtils.lerp(dctEnd, Math.max(50, dctEnd - 30), f) + adh * Math.max(dctEnd, interstitium(y, mx));
     return 300;
   };
   const _v = new THREE.Vector3();
@@ -333,15 +348,17 @@ export function createNephronScene(canvas, { width = 1920, height = 1080, pixelR
   const lumen = new THREE.Mesh(lumenGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false }));
   lumen.renderOrder = 2;
   scene.add(lumen);
-  let lumenAdh = 1;
-  const updateLumen = (adh) => {
-    if (Math.abs(adh - lumenAdh) < 0.004) return;
+  let lumenAdh = 1, lumenMax = 1200;
+  const updateLumen = (adh, mx = 1200) => {
+    const mxChanged = Math.abs(mx - lumenMax) > 2;
+    if (Math.abs(adh - lumenAdh) < 0.004 && !mxChanged) return;
     lumenAdh = adh;
+    lumenMax = mx;
     const us = lumenGeo.userData.us, col = lumenGeo.attributes.color;
-    const cdStart = bounds[SEG_INDEX.cd];
+    const from = mxChanged ? 0 : bounds[SEG_INDEX.cd];
     for (let i = 0; i < us.length; i++) {
-      if (us[i] < cdStart) continue;
-      const c = osmColor(osmAt(us[i], adh));
+      if (us[i] < from) continue;
+      const c = osmColor(osmAt(us[i], adh, mx));
       col.setXYZ(i, c.r, c.g, c.b);
     }
     col.needsUpdate = true;
@@ -415,6 +432,7 @@ export function createNephronScene(canvas, { width = 1920, height = 1080, pixelR
     secreted: { n: 90, geo: new THREE.TetrahedronGeometry(0.055), color: PAL.secreted, seed: 51 },
     rbc: { n: 70, geo: rbcGeo, color: PAL.rbc, seed: 67 },
     albumin: { n: 46, geo: new THREE.SphereGeometry(0.052, 12, 8), color: PAL.albumin, seed: 79 },
+    albuminF: { n: 90, geo: new THREE.SphereGeometry(0.052, 12, 8), color: PAL.albumin, seed: 91 }, // 腎病蛋白尿：漏進濾液的白蛋白
   };
   for (const [name, s] of Object.entries(species)) {
     const m = new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.35, emissive: s.color, emissiveIntensity: name === "rbc" ? 0.15 : 0.35 });
@@ -464,7 +482,7 @@ export function createNephronScene(canvas, { width = 1920, height = 1080, pixelR
 
   function updateFiltrate(name, t, p) {
     const s = species[name];
-    const vis = p.show?.[name] ?? 1;
+    const vis = name === "albuminF" ? (p.phys?.nephrotic ? 1 : 0) * (p.show?.albumin ?? 1) : p.show?.[name] ?? 1;
     const table = fates(name, p);
     for (let j = 0; j < s.n; j++) {
       const x = t / PERIOD + hash(j, s.seed);
@@ -652,7 +670,7 @@ export function createNephronScene(canvas, { width = 1920, height = 1080, pixelR
         const x0 = g - 2.2 - hash(j, seed + 6);
         let pos;
         if (f < 0.3) pos = _p.set(THREE.MathUtils.lerp(x0, g, f / 0.3), yTop, z);
-        else if (name === "albumin") { // 下到基底膜表面就被推回（大小＋負電）
+        else if (name === "albumin" && !(p.phys?.nephrotic && hash(j, seed + 9) < 0.6)) { // 下到基底膜表面就被推回（大小＋負電）；腎病時多數漏過去
           const h = (f - 0.3) / 0.7;
           const dip = Math.sin(Math.min(1, h * 1.6) * Math.PI);
           const yy = THREE.MathUtils.lerp(yTop, BAR.gbmY[1] + 0.12, dip);
@@ -769,7 +787,7 @@ export function createNephronScene(canvas, { width = 1920, height = 1080, pixelR
   function renderAt(t, params = {}) {
     const p = params;
     const adh = p.adh ?? 1;
-    updateLumen(adh);
+    updateLumen(adh, p.phys?.maxOsm ?? 1200);
     if (p.focus !== lastFocus) { applyFocus(p.focus); lastFocus = p.focus; }
     const inBarrier = p.shot === "barrier";
     if (!p.freeCamera && p.cam) {
@@ -779,7 +797,7 @@ export function createNephronScene(canvas, { width = 1920, height = 1080, pixelR
     // 近拍時粒子縮小（看起來大小接近），遠景維持原大小
     const camDist = p.freeCamera && p.orbitTarget ? camera.position.distanceTo(p.orbitTarget) : (p.cam ? p.cam.pos.distanceTo(p.cam.tgt) : 20);
     pScale = Math.min(1.15, Math.max(0.42, Math.pow(camDist / 18, 0.75)));
-    for (const name of ["water", "na", "glucose"]) updateFiltrate(name, t, p);
+    for (const name of ["water", "na", "glucose", "albuminF"]) updateFiltrate(name, t, p);
     updateSecreted(t, p);
     updateBlood("rbc", t, p);
     updateBlood("albumin", t, p);
