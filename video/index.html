@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>腎元：從血液到尿液</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js" } }
+    </script>
+    <style>
+      @font-face { font-family: "NephronTC"; font-weight: 700; src: local("Microsoft JhengHei Bold"), local("MicrosoftJhengHeiBold"), local("Microsoft JhengHei"); }
+      @font-face { font-family: "NephronTC"; font-weight: 400; src: local("Microsoft JhengHei"), local("MicrosoftJhengHeiRegular"); }
+      body { margin: 0; background: #140c0c; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #140c0c; }
+      #three-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      #barrier-clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #ov { position: absolute; inset: 0; z-index: 5; }
+    </style>
+    <script>
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady["nephron"] = new Promise((r) => { window.__nephronReady = r; });
+    </script>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="119.686">
+      <canvas id="three-layer" width="1920" height="1080"></canvas>
+      <audio id="vo1" src="assets/voice/shot1.wav" data-start="0.800" data-duration="8.256" data-track-index="10" data-volume="1"></audio>
+      <audio id="vo2" src="assets/voice/shot2.wav" data-start="9.456" data-duration="12.336" data-track-index="11" data-volume="1"></audio>
+      <audio id="vo3" src="assets/voice/shot3.wav" data-start="22.192" data-duration="11.557" data-track-index="12" data-volume="1"></audio>
+      <audio id="vo4" src="assets/voice/shot4.wav" data-start="35.199" data-duration="17.666" data-track-index="13" data-volume="1"></audio>
+      <video id="barrier-clip" class="clip" src="assets/barrier.mp4" muted playsinline data-start="33.999" data-duration="19.116" data-track-index="2"></video>
+      <audio id="vo5" src="assets/voice/shot5.wav" data-start="53.265" data-duration="10.782" data-track-index="14" data-volume="1"></audio>
+      <audio id="vo6" src="assets/voice/shot6.wav" data-start="64.447" data-duration="16.789" data-track-index="15" data-volume="1"></audio>
+      <audio id="vo7" src="assets/voice/shot7.wav" data-start="81.636" data-duration="14.376" data-track-index="16" data-volume="1"></audio>
+      <audio id="vo8" src="assets/voice/shot8.wav" data-start="96.962" data-duration="21.324" data-track-index="17" data-volume="1"></audio>
+      <div id="ov"></div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.to({}, { duration: 119.686 });
+      window.__timelines["main"] = tl;
+    </script>
+    <script type="module">
+      import { createNephronScene } from "./scene/nephron-scene.js";
+      import { createOverlay, OVERLAY_CSS } from "./scene/overlays.js";
+      import timeline from "./timeline.js";
+      import barrierAnchors from "./barrier_anchors.js";
+      const css = document.createElement("style");
+      document.head.appendChild(css);
+      css.textContent =
+        OVERLAY_CSS.replaceAll('"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif', '"NephronTC",sans-serif');
+      const ns = createNephronScene(document.getElementById("three-layer"), { width: 1920, height: 1080, pixelRatio: 1 });
+      const hasClip = !!document.getElementById("barrier-clip");
+      const overlay = createOverlay(document.getElementById("ov"), ns, timeline, { captions: true, legend: true, barrierAnchors: hasClip ? barrierAnchors : null });
+      function renderAt(t) {
+        const cam = ns.cameraAt(t, timeline);
+        const p = { ...ns.paramsAt(t, timeline), cam, clip: hasClip };
+        p.showBarrier = !hasClip && cam.shot === "barrier";
+        ns.renderAt(t, p);
+        overlay.update(t, p, 1920, 1080);
+      }
+      window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+      renderAt(window.__hfThreeTime || 0);
+      window.__nephronReady(true);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>腎元：從血液到尿液｜互動教學動畫</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/"
+} }
+</script>
+<style>
+  :root { --bg:#140C0C; --fg:#F2F0EA; --accent:#FF9F1C; --panel:rgba(26,15,15,.88); --line:rgba(242,240,234,.16); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif; }
+  #app { position:fixed; inset:0; display:grid; grid-template-columns:1fr 330px; grid-template-rows:1fr auto; }
+  #stage { position:relative; overflow:hidden; grid-row:1; grid-column:1; }
+  #stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #bvid { position:absolute; background:#0b0707; display:none; }
+  #side { grid-row:1 / span 2; grid-column:2; background:var(--panel); border-left:1px solid var(--line); padding:16px 18px; overflow:auto; }
+  #side h1 { font-size:19px; margin:0 0 2px; }
+  #side .sub { font-size:12px; opacity:.65; margin-bottom:14px; }
+  #side h2 { font-size:14px; margin:18px 0 8px; color:var(--accent); letter-spacing:.05em; }
+  .row { display:flex; align-items:center; gap:8px; margin:7px 0; font-size:14px; }
+  .row input[type=range] { flex:1; accent-color:var(--accent); }
+  .row .val { min-width:64px; text-align:right; font-variant-numeric:tabular-nums; font-size:13px; opacity:.85; }
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:13px; }
+  .legend label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .sw { width:12px; height:12px; border-radius:50%; display:inline-block; }
+  .btn { background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  .btn:hover { border-color:var(--accent); }
+  .btn.on { background:var(--accent); color:#1a0f0f; border-color:var(--accent); }
+  #info { font-size:14px; line-height:1.7; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  #info b { color:var(--accent); }
+  #facts { font-size:13px; line-height:1.6; margin-top:8px; opacity:.9; }
+  #bar { grid-row:2; grid-column:1; background:var(--panel); border-top:1px solid var(--line); padding:10px 14px 12px; }
+  #chapters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  #chapters .btn { font-size:13px; padding:4px 9px; }
+  #transport { display:flex; align-items:center; gap:10px; }
+  #scrub { flex:1; accent-color:var(--accent); }
+  #time { font-variant-numeric:tabular-nums; font-size:13px; min-width:92px; text-align:right; }
+  .manual { font-size:11px; color:var(--accent); margin-left:4px; visibility:hidden; }
+  .manual.show { visibility:visible; }
+  .src { font-size:11px; opacity:.6; line-height:1.5; margin-top:14px; }
+  .src a { color:inherit; }
+  @media (max-width: 860px) {
+    #app { grid-template-columns:1fr; grid-template-rows:56vh auto auto; }
+    #side { grid-row:3; grid-column:1; border-left:0; border-top:1px solid var(--line); }
+    #bar { grid-row:2; }
+  }
+</style>
+<style id="overlay-css"></style>
+</head>
+<body>
+<div id="app">
+  <div id="stage"><canvas id="c"></canvas><video id="bvid" src="./video/assets/barrier_720.mp4" muted playsinline preload="auto"></video><div id="ov"></div></div>
+  <div id="bar">
+    <div id="chapters"></div>
+    <div id="transport">
+      <button class="btn" id="play">▶ 播放</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+      <span id="time">0:00 / 0:00</span>
+      <select class="btn" id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+      <button class="btn on" id="voice" title="播放旁白（作者本人的聲音）">旁白</button>
+    </div>
+  </div>
+  <aside id="side">
+    <h1>腎元：從血液到尿液</h1>
+    <div class="sub">住院醫師教學｜正常生理｜示意圖，未依比例</div>
+    <div id="info"></div>
+    <div id="facts"></div>
+
+    <h2>調控（拖曳後改為手動）</h2>
+    <div class="row">ADH<span class="manual" id="m-adh">手動</span><input type="range" id="adh" min="0" max="100" value="100"><span class="val" id="v-adh"></span></div>
+    <div class="row">醛固酮<span class="manual" id="m-aldo">手動</span><input type="range" id="aldo" min="0" max="100" value="100"><span class="val" id="v-aldo"></span></div>
+    <div class="row">顯示分泌<span class="manual" id="m-sec">手動</span><input type="range" id="sec" min="0" max="100" value="0"><span class="val" id="v-sec"></span></div>
+    <div class="row"><span>尿液滲透壓</span><span class="val" id="urine" style="flex:1;font-size:18px;color:var(--accent)"></span></div>
+    <div class="row"><button class="btn" id="reset">跟隨解說</button></div>
+
+    <h2>粒子</h2>
+    <div class="legend" id="legend"></div>
+
+    <h2>視角</h2>
+    <div class="row"><button class="btn" id="free">自由旋轉</button><button class="btn" id="home">回到解說鏡頭</button><button class="btn on" id="labels">標籤</button></div>
+
+    <div class="src">數字為教科書常用值（Guyton &amp; Hall、StatPearls、OpenStax），完整查核表見
+      <a href="https://github.com/hsinhsu64/nephron-urine-animation/blob/main/DESIGN.md" target="_blank" rel="noopener">DESIGN.md</a>。
+      1 顆粒子 ≠ 1 分子，只表示比例。</div>
+  </aside>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createNephronScene, PAL, DEFAULT_TIMELINE } from "./scene/nephron-scene.js";
+import { createOverlay, OVERLAY_CSS } from "./scene/overlays.js";
+
+document.getElementById("overlay-css").textContent = OVERLAY_CSS;
+const tl = await fetch("./timeline.json").then((r) => (r.ok ? r.json() : DEFAULT_TIMELINE)).catch(() => DEFAULT_TIMELINE);
+const stage = document.getElementById("stage"), canvas = document.getElementById("c");
+const ns = createNephronScene(canvas, { width: stage.clientWidth, height: stage.clientHeight, pixelRatio: Math.min(2, devicePixelRatio) });
+const ov = document.getElementById("ov");
+// 濾過屏障：播 Blender 算好的片段（自由旋轉時改回 3D 示意）
+const bvid = document.getElementById("bvid");
+const barrierAnchors = await fetch("./video/assets/barrier_anchors.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+let bvidOk = false;
+bvid.addEventListener("loadeddata", () => { bvidOk = true; });
+if (bvid.readyState >= 2) bvidOk = true; // 可能在掛上監聽前就載好了
+const barrierRect = (w, h) => { // 16:9 置中（上下或左右留黑邊）
+  const s = Math.min(w / 1920, h / 1080), bw = 1920 * s, bh = 1080 * s;
+  return { x: (w - bw) / 2, y: (h - bh) / 2, w: bw, h: bh };
+};
+const overlay = createOverlay(ov, ns, tl, { captions: false, barrierAnchors, barrierRect });
+
+const CHAPTERS = { open: "開場", overview: "全景", forces: "驅動力", barrier: "濾過屏障", pct: "近曲小管", loop: "亨利氏環", distal: "遠曲・集尿管", summary: "分泌・總結" };
+const FACTS = {
+  open: "GFR ≈ 125 mL/min（180 L/天）；尿量約 1.5 L/天 → 約 99% 被回收。",
+  overview: "腎絲球與近曲、遠曲小管在皮質；亨利氏環與集尿管深入髓質。",
+  forces: "P<sub>GC</sub> 60 − P<sub>BS</sub> 18 − π<sub>GC</sub> 32 = 10 mmHg（Guyton）。π<sub>GC</sub> 沿微血管由約 28 升到 36。濾過分率約 20%。",
+  barrier: "窗孔 60–100 nm；基底膜帶負電；裂孔隔膜約 40 nm。白蛋白直徑約 7 nm、帶負電，幾乎不被濾出。",
+  pct: "Na⁺、水約 65%（等張，300 mOsm/kg）；葡萄糖 SGLT2 ≈ 90%（S1–S2），SGLT1（S3）其餘。",
+  loop: "下行細段透水（AQP1）；上行粗段不透水，NKCC2 回收約 25% Na⁺，離開時約 100 mOsm/kg。",
+  distal: "遠曲小管 NCC 約 5% Na⁺；集尿管：醛固酮 → ENaC，ADH → AQP2。尿液 50–1200 mOsm/kg（健康成人）。",
+  summary: "分泌：近曲小管（有機酸、藥物）、集尿管（K⁺、H⁺）。",
+};
+const chapEl = document.getElementById("chapters");
+tl.shots.forEach((sh, i) => {
+  const b = document.createElement("button");
+  b.className = "btn"; b.textContent = `${i + 1} ${CHAPTERS[sh.id]}`;
+  b.onclick = () => { seek(sh.start + 0.01); };
+  chapEl.appendChild(b);
+});
+
+// 粒子顯示
+const LEG = [["water", "水", PAL.water], ["na", "Na⁺", PAL.na], ["glucose", "葡萄糖", PAL.glucose], ["rbc", "紅血球", PAL.rbc],
+  ["albumin", "白蛋白", PAL.albumin], ["secreted", "分泌物", PAL.secreted]];
+const show = {};
+const legEl = document.getElementById("legend");
+for (const [k, name, col] of LEG) {
+  show[k] = 1;
+  const l = document.createElement("label");
+  l.innerHTML = `<input type="checkbox" checked><span class="sw" style="background:#${col.toString(16).padStart(6, "0")}"></span>${name}`;
+  l.querySelector("input").onchange = (e) => { show[k] = e.target.checked ? 1 : 0; dirty = true; };
+  legEl.appendChild(l);
+}
+
+// 手動調控
+const manual = {};
+for (const [id, key] of [["adh", "adh"], ["aldo", "aldo"], ["sec", "secretion"]]) {
+  document.getElementById(id).oninput = (e) => { manual[key] = e.target.value / 100; document.getElementById("m-" + id).classList.add("show"); dirty = true; };
+}
+document.getElementById("reset").onclick = () => { for (const k in manual) delete manual[k]; document.querySelectorAll(".manual").forEach((x) => x.classList.remove("show")); dirty = true; };
+
+// 視角
+const controls = new OrbitControls(ns.camera, canvas);
+controls.enabled = false; controls.enableDamping = true;
+let free = false;
+const freeBtn = document.getElementById("free");
+freeBtn.onclick = () => {
+  free = !free; freeBtn.classList.toggle("on", free); controls.enabled = free;
+  if (free) { const c = ns.cameraAt(t, tl); controls.target.copy(c.tgt); }
+  dirty = true;
+};
+document.getElementById("home").onclick = () => { free = false; freeBtn.classList.remove("on"); controls.enabled = false; dirty = true; };
+let showLabels = true;
+document.getElementById("labels").onclick = (e) => { showLabels = !showLabels; e.target.classList.toggle("on", showLabels); ov.style.display = showLabels ? "" : "none"; };
+
+// 旁白
+const voices = tl.shots.map((sh) => sh.voice ? Object.assign(new Audio(`./video/assets/voice/${sh.voice}`), { preload: "auto" }) : null);
+let voiceOn = true;
+const voiceBtn = document.getElementById("voice");
+voiceBtn.onclick = () => { voiceOn = !voiceOn; voiceBtn.classList.toggle("on", voiceOn); syncVoice(true); };
+let curVoice = -1;
+function syncVoice(force = false) {
+  const c = ns.cameraAt(t, tl), i = c.index, sh = tl.shots[i];
+  const want = voiceOn && playing && speed === 1 ? i : -1;
+  if (want !== curVoice || force) {
+    voices.forEach((a) => a && a.pause());
+    curVoice = want;
+    if (want >= 0 && voices[i]) {
+      const off = c.local - (sh.voiceAt || 0);
+      if (off < (voices[i].duration || 99)) {
+        if (off >= 0) { voices[i].currentTime = off; voices[i].play().catch(() => {}); }
+        else { curVoice = -2; } // 還沒到旁白開始：下一輪再試
+      }
+    }
+  }
+}
+
+// 時間
+let t = 0, playing = false, speed = 1, last = performance.now(), dirty = true;
+const scrub = document.getElementById("scrub"), timeEl = document.getElementById("time"), playBtn = document.getElementById("play");
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function seek(x) { t = Math.max(0, Math.min(tl.total - 0.01, x)); dirty = true; syncVoice(true); }
+scrub.oninput = () => seek((scrub.value / 1000) * tl.total);
+playBtn.onclick = () => { playing = !playing; if (playing && t >= tl.total - 0.05) t = 0; playBtn.textContent = playing ? "❚❚ 暫停" : "▶ 播放"; syncVoice(true); };
+document.getElementById("speed").onchange = (e) => { speed = +e.target.value; syncVoice(true); };
+addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); playBtn.click(); } });
+
+new ResizeObserver(() => { ns.setSize(stage.clientWidth, stage.clientHeight, Math.min(2, devicePixelRatio)); dirty = true; }).observe(stage);
+
+let lastShot = -1;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) { t += dt * speed; if (t >= tl.total) { t = tl.total - 0.01; playing = false; playBtn.textContent = "▶ 播放"; } }
+  const cam = ns.cameraAt(t, tl);
+  const p = { ...ns.paramsAt(t, tl), ...manual, show, cam, freeCamera: free, orbitTarget: controls.target };
+  if (free) controls.update();
+  const useClip = bvidOk && cam.shot === "barrier" && !free;
+  p.showBarrier = cam.shot === "barrier";
+  ns.renderAt(t, p);
+  if (useClip) {
+    const R = barrierRect(stage.clientWidth, stage.clientHeight);
+    Object.assign(bvid.style, { display: "block", left: R.x + "px", top: R.y + "px", width: R.w + "px", height: R.h + "px" });
+    const want = Math.min(bvid.duration || 999, cam.local);
+    if (playing && speed === 1) { if (bvid.paused) bvid.play().catch(() => {}); if (Math.abs(bvid.currentTime - want) > 0.2) bvid.currentTime = want; }
+    else { if (!bvid.paused) bvid.pause(); if (Math.abs(bvid.currentTime - want) > 0.04) bvid.currentTime = want; }
+  } else if (bvid.style.display !== "none") { bvid.style.display = "none"; bvid.pause(); }
+  overlay.update(t, { ...p, clip: useClip }, stage.clientWidth, stage.clientHeight);
+  if (playing) syncVoice(curVoice === -2);
+  if (cam.index !== lastShot) {
+    lastShot = cam.index;
+    [...chapEl.children].forEach((b, i) => b.classList.toggle("on", i === cam.index));
+    const sh = tl.shots[cam.index];
+    document.getElementById("info").innerHTML = `<b>${cam.index + 1}．${CHAPTERS[sh.id]}</b><br>${(sh.sentences || []).map((s) => s.text).join("")}`;
+    document.getElementById("facts").innerHTML = FACTS[sh.id];
+  }
+  scrub.value = Math.round((t / tl.total) * 1000);
+  timeEl.textContent = `${fmt(t)} / ${fmt(tl.total)}`;
+  for (const [id, key] of [["adh", "adh"], ["aldo", "aldo"], ["sec", "secretion"]]) {
+    const v = p[key] ?? (key === "secretion" ? 0 : 1);
+    if (!(key in manual)) document.getElementById(id).value = Math.round(v * 100);
+    document.getElementById("v-" + id).textContent = Math.round(v * 100) + "%";
+  }
+  document.getElementById("urine").textContent = Math.round(ns.osmAt("cd", 1, p.adh ?? 1) / 10) * 10 + " mOsm/kg";
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__nephron = { ns, tl, seek: (x) => seek(x), get t() { return t; } };
+</script>
+</body>
+</html>

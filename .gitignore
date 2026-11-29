@@ -1,0 +1,10 @@
+# 試聽與暫存
+旁白試聽.m4a
+pron_test.m4a
+video/renders/
+video/.hyperframes/
+video/node_modules/
+review/
+__pycache__/
+*.blend1
+desktop.ini
